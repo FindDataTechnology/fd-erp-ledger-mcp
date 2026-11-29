@@ -360,3 +360,25 @@ def test_unregistered_event_type_is_rejected(settings):
                                 event_type="no_such_event", stable_id="x-1",
                                 occurred_at=datetime.now(timezone.utc), payload={})
         assert ei.value.code == "EVENT_UNKNOWN_TYPE"
+
+
+def test_aftersale_disposition_is_registered_non_posting(settings):
+    """售后处置是审计事实：类型在册、requires_posting=false、写入不产生分录。"""
+    from fd_erp_ledger_mcp.db import fetch_one
+    with connection(settings) as conn:
+        row = fetch_one(conn, "SELECT requires_posting FROM event_types "
+                              "WHERE event_type='aftersale.disposition_recorded'")
+        assert row is not None and row["requires_posting"] is False
+        before = fetch_one(conn, "SELECT count(*) AS n FROM journal_entries "
+                                 "WHERE tenant_id=%s", (TENANT,))["n"]
+        events.append_event(
+            conn, settings=settings, tenant_id=TENANT,
+            event_type="aftersale.disposition_recorded",
+            stable_id="aftersale:AS-T-1:accept",
+            occurred_at=datetime.now(timezone.utc),
+            payload={"action": "accept", "status": "accepted",
+                     "by": "ops", "at": "2026-11-29T00:00:00+00:00"},
+            lane="ingest")
+        after = fetch_one(conn, "SELECT count(*) AS n FROM journal_entries "
+                                "WHERE tenant_id=%s", (TENANT,))["n"]
+        assert after == before
