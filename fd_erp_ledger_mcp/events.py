@@ -318,7 +318,8 @@ def project_object_event(conn: Any, *, tenant_id: str, event_id: int, object_typ
                        detail={"event_id": event_id, "status": event["status"]})
     with conn.transaction():
         with conn.cursor() as cur:
-            cur.execute("SELECT erp_project_object_event(%s,%s,%s,%s::jsonb,%s,%s) AS qty",
+            cur.execute("SELECT erp_project_object_event(%s::bigint,%s,%s,%s::jsonb,"
+                        "%s::numeric,%s) AS qty",
                         (event_id, object_type, object_key, _jsonb(dimension or {}),
                          quantity_delta, unit))
     audit(conn, tenant_id, "object_projected", target=f"{object_type}/{object_key}",
