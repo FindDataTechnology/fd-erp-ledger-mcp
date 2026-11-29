@@ -6,6 +6,7 @@ agent 写路径只出 proposal 或拟稿事件（确认门是拟稿的唯一落�
 from __future__ import annotations
 
 from typing import Any
+from decimal import Decimal, InvalidOperation
 
 from fastmcp import FastMCP
 
@@ -537,17 +538,28 @@ def register(mcp: FastMCP, settings: Settings) -> None:
         event_id: int,
         object_type: str,
         object_key: str,
-        quantity_delta: float,
+        quantity_delta: str | float | int,
         unit: str,
         dimension: dict[str, Any] | None = None,
         tenant_id: str | None = None,
     ) -> dict[str, Any]:
-        """把已接受事件投影到数量面。同 (事件, 对象, 维度) 幂等不叠加。"""
+        """把已接受事件投影到数量面。同 (事件, 对象, 维度) 幂等不叠加。
+
+        `quantity_delta` 收字符串或数字，内部一律转 `Decimal` 再交给 SQL：
+        若按 `float` 注解，FastMCP 会把 JSON 里的 `"1.000000"` 解析成 float8，
+        而 DB 函数只接受 NUMERIC —— PostgreSQL 报「function ... double precision
+        does not exist」，库存投影整条链断掉（2026-11-29 生产实测）。
+        """
+        try:
+            delta = Decimal(str(quantity_delta))
+        except (InvalidOperation, ValueError) as exc:
+            raise ErpError("INVALID_ARGUMENT",
+                           f"quantity_delta 不是合法数字：{quantity_delta!r}") from exc
         with connection(settings) as conn:
             tenant = resolve_tenant(conn, settings, tenant_id)
             out = _events.project_object_event(
                 conn, tenant_id=tenant, event_id=event_id, object_type=object_type,
-                object_key=object_key, quantity_delta=quantity_delta, unit=unit,
+                object_key=object_key, quantity_delta=delta, unit=unit,
                 dimension=dimension)
             return {"data": [out], "completeness": out["completeness"]}
 
