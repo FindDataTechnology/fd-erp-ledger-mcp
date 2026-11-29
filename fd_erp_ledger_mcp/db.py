@@ -110,7 +110,12 @@ def get_pool(settings: Settings) -> Any:
             pool = ConnectionPool(dsn, min_size=1, max_size=8, timeout=10, open=True,
                                   name=f"erp-ledger:{schema}",
                                   kwargs={"autocommit": True,
-                                          "options": f"-c search_path={schema}"})
+                                          # `public` 必须留在路径里：schema 隔离只搬了**表**
+                                          # （ALTER TABLE SET SCHEMA），函数/扩展仍在 public。
+                                          # 只写租户 schema 会让 erp_project_object_event 等
+                                          # 直接调用报 does not exist（2026-11-29 生产实测）。
+                                          # 表解析仍优先租户 schema，语义不变。
+                                          "options": f"-c search_path={schema},public"})
             _pools[key] = pool
         return pool
 
