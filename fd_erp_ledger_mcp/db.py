@@ -68,7 +68,10 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 #: 0021：通用科目补进项税额转出（change: add-cn-red-letter-and-input-transfer-out）——
 #:       2221.01.04 应交增值税（进项税额转出）。已抵扣进项在集体福利/非正常损失/免税或简易
 #:       计税时须转出；没有该科目，应纳增值税写不成「销项 − 进项 + 转出」，附加税基数跟着错。
-REQUIRED_SCHEMA_VERSION = "0022_retail_payment_event"
+#: 0023：登记售后处置审计事实 `aftersale.disposition_recorded`
+#:       （change: add-erp-aftersale-disposition）。流程记录、不落分录；
+#:       状态真源在模板层处置记录折叠，事件层只做审计与跨板块只读聚合。
+REQUIRED_SCHEMA_VERSION = "0023_aftersale_disposition_event"
 
 _lock = threading.Lock()
 _pools: dict[str, Any] = {}
