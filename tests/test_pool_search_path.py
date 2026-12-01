@@ -46,9 +46,9 @@ def test_default_tenant_pool_targets_public():
 
 
 def test_tenant_pool_targets_its_schema():
-    """自定义租户 ⇒ search_path 指向 `tenant_<slug>`。"""
+    """自定义租户 ⇒ search_path 指向 `tenant_<slug>`,public（public 保函数解析）。"""
     pool = db.get_pool(_settings("acme"))
-    assert pool.kwargs["kwargs"]["options"] == "-c search_path=tenant_acme"
+    assert pool.kwargs["kwargs"]["options"] == "-c search_path=tenant_acme,public"
 
 
 def test_autocommit_survives_the_options_injection():
@@ -70,8 +70,8 @@ def test_two_tenants_never_share_a_pool():
     a = db.get_pool(_settings("acme"))
     b = db.get_pool(_settings("beta"))
     assert a is not b
-    assert a.kwargs["kwargs"]["options"] == "-c search_path=tenant_acme"
-    assert b.kwargs["kwargs"]["options"] == "-c search_path=tenant_beta"
+    assert a.kwargs["kwargs"]["options"] == "-c search_path=tenant_acme,public"
+    assert b.kwargs["kwargs"]["options"] == "-c search_path=tenant_beta,public"
     assert len(_FakePool.instances) == 2
 
 

@@ -107,15 +107,15 @@ def get_pool(settings: Settings) -> Any:
             from psycopg_pool import ConnectionPool
             # autocommit=True 让每个 `conn.transaction()` 成为真实顶层事务，
             # DEFERRABLE 借贷必平约束才能在落账事务边界（而非连接池归还时）触发。
+            # `public` 必须留在路径里：schema 隔离只搬了**表**
+            # （ALTER TABLE SET SCHEMA），函数/扩展仍在 public。只写租户 schema 会让
+            # erp_project_object_event 等直接调用报 does not exist（2026-11-29 生产实测）。
+            # default 租户本身就是 public，故去重成单段，避免 `public,public`。
+            path = schema if schema == PUBLIC_SCHEMA else f"{schema},public"
             pool = ConnectionPool(dsn, min_size=1, max_size=8, timeout=10, open=True,
                                   name=f"erp-ledger:{schema}",
                                   kwargs={"autocommit": True,
-                                          # `public` 必须留在路径里：schema 隔离只搬了**表**
-                                          # （ALTER TABLE SET SCHEMA），函数/扩展仍在 public。
-                                          # 只写租户 schema 会让 erp_project_object_event 等
-                                          # 直接调用报 does not exist（2026-11-29 生产实测）。
-                                          # 表解析仍优先租户 schema，语义不变。
-                                          "options": f"-c search_path={schema},public"})
+                                          "options": f"-c search_path={path}"})
             _pools[key] = pool
         return pool
 

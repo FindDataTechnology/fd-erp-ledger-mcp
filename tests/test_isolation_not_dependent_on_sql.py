@@ -48,7 +48,9 @@ def test_every_connection_is_born_inside_its_own_schema():
     """连接一出生就定向，业务 SQL 无权改它——这是「漏 WHERE 也不串」的机制本身。"""
     for tenant in ("default", "acme", "factory_a"):
         pool = db.get_pool(_s(tenant))
-        expected = schema_for(tenant)
+        schema = schema_for(tenant)
+        # default 即 public，去重成单段；其余租户保留 `,public`（函数仍在 public）。
+        expected = schema if schema == PUBLIC_SCHEMA else f"{schema},public"
         assert pool.kwargs["kwargs"]["options"] == f"-c search_path={expected}", tenant
 
 

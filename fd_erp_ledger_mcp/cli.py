@@ -361,7 +361,7 @@ def tenant_list(check_versions: bool) -> None:
 
 def _check_tenant_versions(settings: Settings, listing: dict) -> dict:
     """每个租户 schema 的已应用迁移集合 vs 代码要求的版本集合。"""
-    from .db import REQUIRED_SCHEMA_VERSION, _migration_files, fetch_all
+    from .db import REQUIRED_SCHEMA_VERSION, _migration_files
 
     required = {p.stem for p in _migration_files()}
     per_tenant: dict[str, dict] = {}
@@ -372,8 +372,17 @@ def _check_tenant_versions(settings: Settings, listing: dict) -> dict:
         try:
             conn = get_pool(probe).getconn()
             try:
-                rows = fetch_all(conn, "SELECT version FROM schema_migrations")
-                have = {r["version"] for r in rows}
+                # 版本集合必须读**本租户 schema 自己的** schema_migrations：
+                # search_path 含 public（函数在 public），裸 `FROM schema_migrations`
+                # 会让空租户 schema 落到 public 的版本表上，把「没 migrate 过」误判成
+                # consistent（2026-12-01 实测）。按 current_schema() 限定表名即可。
+                from psycopg import sql as _sql
+                with conn.cursor() as cur:
+                    cur.execute("SELECT current_schema()")
+                    sch = cur.fetchone()[0]
+                    cur.execute(_sql.SQL("SELECT version FROM {}.schema_migrations")
+                                .format(_sql.Identifier(sch)))
+                    have = {r[0] for r in cur.fetchall()}
             finally:
                 get_pool(probe).putconn(conn)
         except Exception as exc:  # noqa: BLE001 - 读不到就如实记为不可判，不当作通过
