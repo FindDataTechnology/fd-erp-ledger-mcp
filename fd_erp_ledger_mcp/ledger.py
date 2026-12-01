@@ -20,9 +20,12 @@ from .fx import resolve_rate, validate_line_fx
 
 def _dec(value: Any) -> Decimal:
     try:
-        return Decimal(str(value))
+        d = Decimal(str(value))
     except Exception as exc:
         raise ErpError("INVALID_ARGUMENT", f"金额不是数字：{value!r}") from exc
+    if not d.is_finite():
+        raise ErpError("INVALID_ARGUMENT", f"金额必须是有限数字：{value!r}")
+    return d
 
 
 def _normalize_lines(raw_lines: list[dict[str, Any]], *, settings: Settings,

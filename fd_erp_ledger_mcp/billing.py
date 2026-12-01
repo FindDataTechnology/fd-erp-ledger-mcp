@@ -56,9 +56,12 @@ _FEE_TYPES = ("revenue", "expense")
 
 def _dec(value: Any, *, what: str) -> Decimal:
     try:
-        return Decimal(str(value))
+        d = Decimal(str(value))
     except Exception as exc:
         raise ErpError("INVALID_ARGUMENT", f"{what} 不是数字：{value!r}") from exc
+    if not d.is_finite():
+        raise ErpError("INVALID_ARGUMENT", f"{what} 必须是有限数字：{value!r}")
+    return d
 
 
 def _parse_date(value: Any, *, what: str) -> date:

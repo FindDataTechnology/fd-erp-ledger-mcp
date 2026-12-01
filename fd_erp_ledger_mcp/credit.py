@@ -36,9 +36,12 @@ AR_ACCOUNT = "1300"
 
 def _dec(value: Any, *, what: str) -> Decimal:
     try:
-        return Decimal(str(value))
+        d = Decimal(str(value))
     except Exception as exc:
         raise ErpError("INVALID_ARGUMENT", f"{what} 不是数字：{value!r}") from exc
+    if not d.is_finite():
+        raise ErpError("INVALID_ARGUMENT", f"{what} 必须是有限数字：{value!r}")
+    return d
 
 
 def set_credit_limit(conn: Any, *, tenant_id: str, customer_id: str, limit_amount: Any,
