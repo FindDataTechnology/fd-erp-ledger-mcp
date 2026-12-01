@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 license = "MIT"
 authors = [{ name = "FindDataTechnology" }]
 dependencies = [
-    "fd-open-data-protocol>=0.5.5",
+    "fd-open-data-protocol>=0.5.3",
     "fastmcp>=4.2.4,<5",
     "click",
     "uvicorn",
