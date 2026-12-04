@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import hmac
 import os
+from contextvars import ContextVar
 
 from . import line_token, wellknown
 
@@ -38,6 +39,18 @@ EXEMPT_PATHS = ("/health", "/healthz", "/metrics", wellknown.WELL_KNOWN_PATH)
 #: 两条线的身份串味。**不做成员级判定**：本仓没有客户表，租户范围由平台经
 #: `X-ERP-*` 注入后由业务代码判（见 line_token 模块头注）。
 SCOPE_IDENTITY = "erp.line_identity"
+
+#: The verified ticket identity for the current request, readable from tool
+#: functions (which do not see the ASGI scope). Set by the middleware; defaults
+#: to None so shared-key / no-gate / stdio paths are unchanged.
+_IDENTITY: ContextVar["line_token.LineTokenIdentity | None"] = ContextVar(
+    "erp_line_identity", default=None
+)
+
+
+def current_identity() -> "line_token.LineTokenIdentity | None":
+    """Identity of the current request if it arrived on the line-ticket track."""
+    return _IDENTITY.get()
 
 
 def configured_token() -> str:
@@ -71,6 +84,9 @@ class BearerAuthMiddleware:
     def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return self.asgi_app(scope, receive, send)
+        # Reset per request: the same task can serve the next request, and a
+        # stale write identity must never leak into a shared-key call.
+        _IDENTITY.set(None)
         shared = configured_token()
         line_settings = line_token.settings_from_env()
         if not shared and not line_settings.configured:
@@ -98,8 +114,9 @@ class BearerAuthMiddleware:
                 except line_token.LineTokenRejected:
                     ident = None
                 if ident is not None:
-                    # 只挂身份，不在这里判权限：读/写各自由路由按 `can_write` 决定。
+                    # 只挂身份，不在这里判权限：读/写各自由工具边界按 annotations 判。
                     scope[SCOPE_IDENTITY] = ident
+                    _IDENTITY.set(ident)
                     return self.asgi_app(scope, receive, send)
 
         async def _reject(receive, send):

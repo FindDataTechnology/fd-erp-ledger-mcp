@@ -108,7 +108,7 @@ def test_line_token_passes_and_identity_reaches_scope(monkeypatch):
     ident = seen.get("ident")
     assert ident is not None, "票验过了却没把身份交给下游 = 接线层断"
     assert ident.subject == "caller-42"
-    assert ident.can_write is True
+    assert ident.can_write is False  # 网关真实铸票形状是 line:read
 
 
 def test_bad_and_foreign_tokens_are_401_with_the_same_body(monkeypatch):

@@ -65,7 +65,7 @@ def mint(
     aud: str = LINE_NAME,
     source: str = LINE_NAME,
     iss: str = ISSUER,
-    scope: str = "line:read line:write",
+    scope: str = "line:read",
     ttl: int = 300,
     email: str | None = None,
     drop: tuple[str, ...] = (),
@@ -93,10 +93,10 @@ def test_valid_token_yields_identity():
     ident = verify_line_token(mint(email="a@b.c"), settings=_settings())
     assert ident.subject == "caller-1"
     assert ident.email == "a@b.c"
-    assert ident.scope == ("line:read", "line:write")
+    assert ident.scope == ("line:read",)
     assert ident.source == LINE_NAME
     assert ident.jti
-    assert ident.can_write is True
+    assert ident.can_write is False
 
 
 def test_read_only_scope_cannot_write():
@@ -190,7 +190,7 @@ def test_ttl_over_ceiling_rejected():
     assert exc.value.reason == LineTokenRejected.TTL_TOO_LONG
 
 
-@pytest.mark.parametrize("claim", ["sub", "jti", "exp", "source"])
+@pytest.mark.parametrize("claim", ["sub", "jti", "exp", "iat", "source"])
 def test_missing_claim_rejected(claim):
     with pytest.raises(LineTokenRejected) as exc:
         verify_line_token(mint(drop=(claim,)), settings=_settings())
@@ -220,3 +220,9 @@ def test_settings_from_env_defaults_line_to_erp():
     assert s.line == LINE_NAME and s.configured is True
     s2 = settings_from_env({ENV_ISSUER: ISSUER, ENV_JWKS_URI: ISSUER + "/jwks"})
     assert s2.configured is True  # JWKS 也能让设置成立
+
+
+def test_write_scope_can_write():
+    """写票形态（line:read line:write）才算可写；网关当前只铸 read，故写工具对 read fail-closed。"""
+    ident = verify_line_token(mint(scope="line:read line:write"), settings=_settings())
+    assert ident.can_write is True

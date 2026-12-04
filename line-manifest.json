@@ -26,8 +26,7 @@
     }
   ],
   "scopes": [
-    "line:read",
-    "line:write"
+    "line:read"
   ],
   "billing": {
     "plane": "ciyuan"

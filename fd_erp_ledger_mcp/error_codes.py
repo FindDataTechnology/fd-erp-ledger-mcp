@@ -139,6 +139,11 @@ CATALOG: dict[str, ErrorCode] = {
         "INTERNAL", "upstream", True,
         "服务内部错误，可重试；若持续请联系运维。",
     ),
+    "WRITE_SCOPE_REQUIRED": ErrorCode(
+        "WRITE_SCOPE_REQUIRED", "invalid_argument", False,
+        "当前门 K 票只有 line:read，不能执行写工具；请用带 line:write 的凭据"
+        "（或线共享钥匙）重试。",
+    ),
 }
 
 # 至少四类可区分语义 —— selfcheck / 单测会断言该集合。

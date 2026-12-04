@@ -22,7 +22,7 @@ dependencies = [
     # `line-token-exchange` 发的是 ES256/RS256 的 JWT，pyjwt[crypto] 才有算法实现。
     # 与 fd-lex / fd-wire 同一条依赖，别在这里自造校验器。
     "pyjwt[crypto]>=2.8",
-    "fd-line-auth>=0.1.1",
+    "fd-line-auth>=0.1.2",
 ]
 
 [project.optional-dependencies]
